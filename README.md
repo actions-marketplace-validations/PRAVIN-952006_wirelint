@@ -13,6 +13,16 @@ bypassed. wirelint applies the strict encoding rules so these inputs are caught 
 verifier sees them. It checks structure only. It does not verify signatures or validate
 certificate, JWT, or COSE semantics.
 
+## How wirelint Compares
+
+| Capability | `wirelint` | Generic DER / JSON / CBOR Parsers | Signature Verifiers (OpenSSL, JWT libs) |
+| :--- | :---: | :---: | :---: |
+| **Runtime dependencies** | **0** (`#![forbid(unsafe_code)]`) | Varies | Large C / Rust crypto trees |
+| **Multi-format (DER + JWS + CBOR)** | Yes (35 stable rule IDs) | Single format | Single format |
+| **Strict canonicality checks** | Yes (shortest lengths, SET OF / map order, duplicate keys, trailing bits) | Often lenient (BER / duplicate JSON keys accepted) | Varies across implementations |
+| **Bounded stack & heap on hostile inputs** | Yes (tested up to 1,000,000 nesting depth on 256 KiB stack) | Often recursive / OOM-prone | Varies |
+| **SARIF 2.1.0 + Drop-in GitHub Action** | Yes (`action.yml`) | No | No |
+
 ## Rules
 
 Every finding has a stable rule ID and a byte offset into the input. `JWS009` is a warning;
