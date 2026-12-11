@@ -5,17 +5,53 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
   verify:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
-          components: clippy
+          components: clippy, rustfmt
+      - name: Formatting
+        run: cargo fmt --check
       - name: Clippy lints
         run: cargo clippy --all-targets -- -D warnings
-      - name: Run test suite
-        run: cargo test --verbose
-      - name: Release self-test & benchmark
+      - name: Test suite (debug)
+        run: cargo test --all-targets
+      - name: Test suite (release)
+        run: cargo test --release
+      - name: Release self-test
         run: cargo run --release -- self-test
+      - name: Package
+        run: cargo package
+
+  # Exercise action.yml itself: a clean certificate must pass and write SARIF, and a
+  # malformed one must fail the step.
+  action:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Audit a clean certificate
+        uses: ./
+        with:
+          format: der
+          path: tests/data/selfsigned-p256.der
+          sarif-file: clean.sarif
+      - name: Check SARIF output
+        run: grep -q '"version":"2.1.0"' clean.sarif
+      - name: Write a malformed certificate
+        run: printf '\x30\x80\x00\x00' > bad.der
+      - name: Audit a malformed certificate
+        id: bad
+        continue-on-error: true
+        uses: ./
+        with:
+          format: der
+          path: bad.der
+      - name: Require the malformed audit to fail
+        if: steps.bad.outcome != 'failure'
+        run: exit 1
